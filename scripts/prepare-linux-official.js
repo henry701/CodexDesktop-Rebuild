@@ -114,6 +114,34 @@ function applyCli(resourcesDir, platform, useCometixCodex, useSystemCli) {
   }
 }
 
+function packAsars(asarDir, bundleDir) {
+  const appAsar = path.join(bundleDir, "resources", "app.asar");
+  const webviewAsar = path.join(bundleDir, "resources", "webview.asar");
+  const webviewDir = path.join(asarDir, "webview");
+  const split = fs.existsSync(webviewAsar) && fs.existsSync(webviewDir);
+  const staging = path.join(path.dirname(asarDir), ".webview-pack");
+  if (split) {
+    fs.rmSync(staging, { recursive: true, force: true });
+    fs.mkdirSync(staging, { recursive: true });
+    fs.renameSync(webviewDir, path.join(staging, "webview"));
+  }
+  try {
+    console.log("   [asar pack] _asar/ -> bundle/resources/app.asar");
+    execSync(`npx asar pack "${asarDir}" "${appAsar}"`, { stdio: "inherit", cwd: PROJECT_ROOT });
+    console.log(`   [ok] app.asar ${(fs.statSync(appAsar).size / 1048576).toFixed(1)} MB`);
+    if (split) {
+      console.log("   [asar pack] webview/ -> bundle/resources/webview.asar");
+      execSync(`npx asar pack "${staging}" "${webviewAsar}"`, { stdio: "inherit", cwd: PROJECT_ROOT });
+      console.log(`   [ok] webview.asar ${(fs.statSync(webviewAsar).size / 1048576).toFixed(1)} MB`);
+    }
+  } finally {
+    if (split && fs.existsSync(path.join(staging, "webview"))) {
+      fs.renameSync(path.join(staging, "webview"), webviewDir);
+      fs.rmSync(staging, { recursive: true, force: true });
+    }
+  }
+}
+
 function syncRootPackageJson(asarDir) {
   const upstreamPkg = path.join(asarDir, "package.json");
   if (!fs.existsSync(upstreamPkg)) return;
@@ -178,10 +206,7 @@ function main() {
   console.log(`   USE_COMETIX_CODEX: ${useCometixCodex ? "yes" : "no"}`);
   console.log(`   USE_SYSTEM_CLI: ${useSystemCli ? "yes" : "no"}`);
 
-  const asarPath = path.join(bundleDir, "resources", "app.asar");
-  console.log("   [asar pack] _asar/ -> bundle/resources/app.asar");
-  execSync(`npx asar pack "${asarDir}" "${asarPath}"`, { stdio: "inherit", cwd: PROJECT_ROOT });
-  console.log(`   [ok] app.asar ${(fs.statSync(asarPath).size / 1048576).toFixed(1)} MB`);
+  packAsars(asarDir, bundleDir);
 
   applyCli(path.join(bundleDir, "resources"), platform, useCometixCodex, useSystemCli);
 

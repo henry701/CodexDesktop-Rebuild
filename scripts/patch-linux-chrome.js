@@ -82,6 +82,14 @@ const REPLACEMENTS = [
     to:
       'opaqueWindowsEnabled:t,platform:r}){return t&&!eRE(e)&&("darwin"===r||"win32"===r||"linux"===r)}',
   },
+  // 26.1123: titlebar overlay already includes linux. Opaque surfaces still do not.
+  {
+    id: "linux-opaque-surface-platform-process",
+    from:
+      '("darwin"===process.platform||"win32"===process.platform)&&this.isOpaqueWindowsEnabled()',
+    to:
+      '("darwin"===process.platform||"win32"===process.platform||"linux"===process.platform)&&this.isOpaqueWindowsEnabled()',
+  },
 ];
 
 function patchSource(source, { isCheck }) {

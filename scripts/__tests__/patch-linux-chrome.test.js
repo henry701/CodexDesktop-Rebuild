@@ -53,6 +53,16 @@ test("26.1104 renamed opaque helper still adds linux", () => {
   assert.match(patched, /!eEu\(e\)&&\("darwin"===r\|\|"win32"===r\|\|"linux"===r\)/);
 });
 
+test("26.1123 opaque surface includes linux when the theme asks for it", () => {
+  const source =
+    'shouldAlwaysUseOpaqueWindowSurface(e){return!eFN(e)&&(("darwin"===process.platform||"win32"===process.platform)&&this.isOpaqueWindowsEnabled()||!fH())}';
+  const { patched, applied } = patchSource(source, { isCheck: false });
+  assert.ok(
+    applied.some((item) => item.id === "linux-opaque-surface-platform-process" && item.status === "applied"),
+  );
+  assert.match(patched, /"linux"===process\.platform\)&&this\.isOpaqueWindowsEnabled\(\)/);
+});
+
 test("26.901 Linux titlebar overlay is already upstream", () => {
   const overlay =
     "n===`win32`||n===`linux`?{titleBarStyle:`hidden`,titleBarOverlay:M9(r)}:{titleBarStyle:`default`}";

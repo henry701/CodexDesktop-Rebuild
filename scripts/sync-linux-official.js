@@ -98,6 +98,29 @@ function extractDeb(debPath, extractDir) {
   execFileSync("dpkg-deb", ["-x", debPath, extractDir], { stdio: "inherit" });
 }
 
+function extractWebviewAsar(bundleDir, asarDest) {
+  const webviewAsar = path.join(bundleDir, "resources", "webview.asar");
+  if (!fs.existsSync(webviewAsar)) {
+    console.log("   [webview] none (renderer still inside app.asar)");
+    return;
+  }
+  const tmp = path.join(asarDest, ".webview-asar-extract");
+  fs.rmSync(tmp, { recursive: true, force: true });
+  console.log("   [asar extract] webview.asar -> _asar/webview/");
+  execSync(`npx asar extract "${webviewAsar}" "${tmp}"`, {
+    stdio: "inherit",
+    cwd: PROJECT_ROOT,
+  });
+  const extracted = path.join(tmp, "webview");
+  if (!fs.existsSync(extracted)) {
+    throw new Error(`webview.asar did not contain a webview/ directory: ${webviewAsar}`);
+  }
+  const dest = path.join(asarDest, "webview");
+  fs.rmSync(dest, { recursive: true, force: true });
+  fs.renameSync(extracted, dest);
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+
 function assemble(libDir, destDir) {
   const asarPath = path.join(libDir, "resources", "app.asar");
   if (!fs.existsSync(asarPath)) {
@@ -116,6 +139,7 @@ function assemble(libDir, destDir) {
     stdio: "inherit",
     cwd: PROJECT_ROOT,
   });
+  extractWebviewAsar(bundleDir, asarDest);
 
   const metaPath = path.join(bundleDir, "resources", "linux-package-metadata.json");
   if (fs.existsSync(metaPath)) {

@@ -139,11 +139,32 @@ function patchPicker(source) {
   );
 }
 
+const SIDEBAR_THREAD_LIST_RE =
+  /("thread\/list",\{(?:(?!modelProviders:)[^}]){0,240})modelProviders:null/g;
+const SIDEBAR_CATALOG_FROM = "{modelProviders:null,originators:";
+const SIDEBAR_CATALOG_TO = "{modelProviders:[],originators:";
+
 function patchSidebar(source) {
-  if (source.includes(SIDEBAR_V814_TO)) return { source, status: "already" };
+  let next = source;
+  next = next.replace(SIDEBAR_THREAD_LIST_RE, "$1modelProviders:[]");
+  next = next.replaceAll(SIDEBAR_CATALOG_FROM, SIDEBAR_CATALOG_TO);
+  if (next !== source) return { source: next, status: "patched" };
+  if (
+    source.includes('modelProviders:[],sortKey:') ||
+    source.includes(SIDEBAR_CATALOG_TO) ||
+    source.includes(SIDEBAR_V814_TO)
+  ) {
+    if (
+      !source.includes(SIDEBAR_V814_FROM) &&
+      !source.includes(SIDEBAR_CATALOG_FROM) &&
+      !/"thread\/list",\{[^}]*modelProviders:null/.test(source)
+    ) {
+      return { source, status: "already" };
+    }
+  }
   if (source.includes(SIDEBAR_V814_FROM)) {
     return {
-      source: source.replace(SIDEBAR_V814_FROM, SIDEBAR_V814_TO),
+      source: source.replaceAll(SIDEBAR_V814_FROM, SIDEBAR_V814_TO),
       status: "patched",
     };
   }

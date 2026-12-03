@@ -170,7 +170,8 @@ function patchQueryInSource(source) {
     !changed &&
     (QUERY_ALREADY.test(next) ||
       next.includes(QUERY_MODEL_LIST_ALREADY) ||
-      next.includes(QUERY_MODEL_LIST_ALT_ALREADY))
+      next.includes(QUERY_MODEL_LIST_ALT_ALREADY) ||
+      /sendRequest\((["'`])model\/list\1,\{[^{}]*\blimit:1e4\b/.test(next))
   ) {
     return { source: next, status: "already" };
   }

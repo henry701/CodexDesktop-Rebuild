@@ -144,6 +144,8 @@ test("26.1104 double-quoted model/list limit becomes 1e4", () => {
   assert.strictEqual(status, "patched");
   assert.equal(source.includes("limit:100"), false);
   assert.equal((source.match(/limit:1e4/g) || []).length, 2);
+  const again = patchQueryInSource(source);
+  assert.strictEqual(again.status, "already");
 });
 
 console.log("all passed");

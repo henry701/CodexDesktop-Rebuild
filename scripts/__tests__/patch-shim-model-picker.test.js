@@ -53,6 +53,20 @@ test("26.825 sidebar modelProviders null → []", () => {
   assert.match(source, /modelProviders:\[\],archived:!1,sourceKinds:Mht/);
 });
 
+test("26.1123 thread/list null provider filter becomes all providers", () => {
+  const src =
+    'sendRequest("thread/list",{archived:!1,cursor:o,limit:100,modelProviders:null,sortKey:"updated_at",sourceKinds:r});' +
+    "{modelProviders:null,originators:(0,l.u)(t)};" +
+    "{modelProvider:null,modelProviders:null,allowedLoginMethods:null}";
+  const { source, status } = patchSidebar(src);
+  assert.strictEqual(status, "patched");
+  assert.match(source, /modelProviders:\[\],sortKey:"updated_at"/);
+  assert.match(source, /\{modelProviders:\[\],originators:\(0,l\.u\)\(t\)\}/);
+  assert.match(source, /\{modelProvider:null,modelProviders:null,allowedLoginMethods:null\}/);
+  const again = patchSidebar(source);
+  assert.strictEqual(again.status, "already");
+});
+
 test("26.1104 sidebar keeps originators between archived and sourceKinds", () => {
   const src =
     "getCompatibleThreadSortKey(this.recentConversationSortKey),modelProviders:null,archived:!1,originators:e,sourceKinds:tC.mu";
