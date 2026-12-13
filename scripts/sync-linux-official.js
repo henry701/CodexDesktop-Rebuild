@@ -53,9 +53,59 @@ const PLATFORM =
     ? args[platIdx + 1]
     : args.find((a) => LINUX_OFFICIAL_PLATFORMS.includes(a)) || "linux-x64";
 
-if (!LINUX_OFFICIAL_PLATFORMS.includes(PLATFORM)) {
+if (require.main === module && !LINUX_OFFICIAL_PLATFORMS.includes(PLATFORM)) {
   console.error(`[x] Usage: sync-linux-official.js [--platform ${LINUX_OFFICIAL_PLATFORMS.join("|")}]`);
   process.exit(1);
+}
+
+/**
+ * Remove a sync temp dir without ever escaping baseTmpDir.
+ * Refuses paths that are not strict descendants of baseTmpDir, and refuses
+ * when an ancestor resolves outside it. A symlinked dir is unlinked, never followed.
+ * @returns {boolean} true if something was removed
+ */
+function cleanupTempDir(dir, baseTmpDir = os.tmpdir()) {
+  const base = path.resolve(baseTmpDir);
+  const target = path.resolve(dir);
+  const rel = path.relative(base, target);
+  if (!rel || rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
+    throw new Error(`refusing to clean ${target}: not a descendant of ${base}`);
+  }
+
+  let st;
+  try {
+    st = fs.lstatSync(target);
+  } catch (err) {
+    if (err && err.code === "ENOENT") return false;
+    throw err;
+  }
+
+  if (st.isSymbolicLink()) {
+    fs.unlinkSync(target);
+    return true;
+  }
+
+  const realBase = fs.realpathSync(base);
+  const realParent = fs.realpathSync(path.dirname(target));
+  const parentRel = path.relative(realBase, realParent);
+  if (parentRel === ".." || parentRel.startsWith(`..${path.sep}`) || path.isAbsolute(parentRel)) {
+    throw new Error(`refusing to clean ${target}: resolves outside ${realBase}`);
+  }
+
+  fs.rmSync(target, { recursive: true, force: true });
+  return true;
+}
+
+async function withTempDirCleanup(work, tempDir = TEMP_DIR, baseTmpDir = os.tmpdir()) {
+  try {
+    return await work();
+  } finally {
+    try {
+      cleanupTempDir(tempDir, baseTmpDir);
+    } catch (err) {
+      console.warn(`   [!] temp cleanup failed: ${err instanceof Error ? err.message : err}`);
+    }
+  }
 }
 
 function loadVersions() {
@@ -195,7 +245,7 @@ function resolveExtractPath() {
   return null;
 }
 
-async function main() {
+async function syncMain() {
   console.log(`== Official Linux ChatGPT sync (${PLATFORM}) ==\n`);
 
   if (!LINUX_OFFICIAL_PLATFORMS.includes(PLATFORM)) {
@@ -280,7 +330,15 @@ async function main() {
   console.log(`\n== Done: ${PLATFORM} ${info.version} ==`);
 }
 
-main().catch((e) => {
-  console.error(`\n[x] ${e.message}`);
-  process.exit(1);
-});
+async function main() {
+  return withTempDirCleanup(syncMain);
+}
+
+if (require.main === module) {
+  main().catch((e) => {
+    console.error(`\n[x] ${e.message}`);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { cleanupTempDir, withTempDirCleanup };

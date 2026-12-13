@@ -87,3 +87,5 @@ test("BASE_PATCHES never disables the desktop pet", () => {
 });
 
 console.log("all linux-official tests passed");
+
+require("./sync-linux-official-cleanup.test.js");
